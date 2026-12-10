@@ -105,7 +105,7 @@ def inspect(data, request, report, *, measure=measure_tail, wait=time.sleep):
     if first_end is None or quiet < 180:
         return "short_or_audible"
     try:
-        mirror = Path(os.environ["BMS_MEETING_AUDIO_BACKUP"])
+        mirror = Path(os.environ["CALLREC_MEETING_AUDIO_BACKUP"])
         if not mirror.is_dir():
             return "backup_unavailable"
         size = part.stat().st_size

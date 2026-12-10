@@ -20,7 +20,7 @@ def run():
           await ctx.resume();
           window.buf=await ctx.decodeAudioData(Uint8Array.from(atob(raw),c=>c.charCodeAt(0)).buffer);
           window.dest=ctx.createMediaStreamDestination();
-          window.__bmsMeetingRemoteAudio=()=>new Map([['test',dest.stream.getAudioTracks()[0]]]);
+          window.__CALLRECMeetingRemoteAudio=()=>new Map([['test',dest.stream.getAudioTracks()[0]]]);
         }""",base64.b64encode(sample).decode())
         page.evaluate(CAPTURE,dict(action="start"))
         for name in names:

@@ -61,7 +61,7 @@ def has_audio(work):
 def retained_audio(work):
     if has_audio(work):
         return True
-    mirror = os.environ.get("BMS_MEETING_AUDIO_BACKUP")
+    mirror = os.environ.get("CALLREC_MEETING_AUDIO_BACKUP")
     return bool(mirror and has_audio(Path(mirror)/work.name))
 
 

@@ -13,7 +13,7 @@ from .audio_backup import check_recording_space, directory_sync, mirror_chunk
 from .queue import meeting_url, now
 
 
-DISPLAY = "BMS Assistant (идёт запись)"
+DISPLAY = "CALLREC Assistant (идёт запись)"
 SAFE_HOSTS = {"telemost.yandex.ru","telemost.yandex.com","telemost.360.yandex.ru"}
 CAPTURE = Path(__file__).with_name("capture.js").read_text(encoding="utf-8")
 
@@ -311,15 +311,15 @@ def _record(job, audio_dir, should_stop, *, on_silence_deadline=None):
     idle = None
     def stop_or_expired():
         return should_stop() or (idle is not None and elapsed() >= idle.deadline)
-    waiting = int(os.environ.get("BMS_MEETING_LOBBY_SECONDS","180"))
-    maximum = int(os.environ.get("BMS_MEETING_LIMIT_SECONDS","7200"))
-    selector = os.environ.get("BMS_ACTIVE_SPEAKER_SELECTOR","")
+    waiting = int(os.environ.get("CALLREC_MEETING_LOBBY_SECONDS","180"))
+    maximum = int(os.environ.get("CALLREC_MEETING_LIMIT_SECONDS","7200"))
+    selector = os.environ.get("CALLREC_ACTIVE_SPEAKER_SELECTOR","")
     audio_dir.mkdir(parents=True,exist_ok=True)
     directory_sync(audio_dir.parent)
     with sync_playwright() as pw:
         kw = {"args":["--use-fake-device-for-media-stream","--autoplay-policy=no-user-gesture-required"]}
-        if os.environ.get("BMS_CHROMIUM_PATH"):
-            kw["executable_path"] = os.environ["BMS_CHROMIUM_PATH"]
+        if os.environ.get("CALLREC_CHROMIUM_PATH"):
+            kw["executable_path"] = os.environ["CALLREC_CHROMIUM_PATH"]
         browser = pw.chromium.launch(**kw)
         context = browser.new_context(locale="ru-RU",accept_downloads=False)
         context.add_init_script(path=str(Path(__file__).with_name("receivers.js")))

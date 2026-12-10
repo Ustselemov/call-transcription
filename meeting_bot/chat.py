@@ -41,7 +41,7 @@ class DocumentHandler(urllib.request.HTTPSHandler):
 
 
 def api(method, file=None, filename=None, **payload):
-    url = 'https://api.telegram.org/bot'+os.environ['BMS_TELEGRAM_TOKEN']+'/'+method
+    url = 'https://api.telegram.org/bot'+os.environ['CALLREC_TELEGRAM_TOKEN']+'/'+method
     kind = 'application/json'
     body = json.dumps(payload).encode()
     if file:

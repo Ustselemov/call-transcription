@@ -1,6 +1,6 @@
 // Runs in the admitted test meeting only. Reads negotiated inbound tracks in this guest browser.
 async ({ action, activeSelector }) => {
-  const key = '__bmsMeetingCaptureV1';
+  const key = '__CALLRECMeetingCaptureV1';
   const bounded = async (promise, milliseconds, message) => {
     let timer;
     try {
@@ -12,8 +12,8 @@ async ({ action, activeSelector }) => {
   let state = window[key];
   if (action === 'start') {
     if (state) throw new Error('Already capturing');
-    if (typeof window.__bmsMeetingRemoteAudio !== 'function') throw new Error('No WebRTC observer');
-    const localPeer = window.__bmsPrepareMeetingAudio?.();
+    if (typeof window.__CALLRECMeetingRemoteAudio !== 'function') throw new Error('No WebRTC observer');
+    const localPeer = window.__CALLRECPrepareMeetingAudio?.();
     const audio = new AudioContext({sinkId:{type:'none'}});
     try {
       await bounded(audio.resume(),6500,'Аудиоконтекст не запустился за 6,5 с.');
@@ -46,7 +46,7 @@ async ({ action, activeSelector }) => {
       const continuous = state.alwaysSolo && current - state.lastScan < 2500;
       state.alwaysSolo = false;
       state.lastScan = current;
-      const tracks = window.__bmsMeetingRemoteAudio();
+      const tracks = window.__CALLRECMeetingRemoteAudio();
       state.interrupted = tracks.interrupted;
       if (tracks.size) state.everRemote = true;
       for (const [id, entry] of state.sources) {

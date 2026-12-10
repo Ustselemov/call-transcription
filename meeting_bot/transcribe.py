@@ -22,12 +22,12 @@ class TranscriptionError(ValueError):
 
 
 def model_directory(*, prepare=False):
-    configured = os.environ.get("BMS_WHISPER_MODEL")
+    configured = os.environ.get("CALLREC_WHISPER_MODEL")
     if configured:
         path = Path(configured)
         if not all((path/name).is_file() and (path/name).stat().st_size
                    for name in ("config.json", "model.bin", "tokenizer.json")):
-            raise TranscriptionError("Модель распознавания недоступна. В BMS_WHISPER_MODEL нет полных файлов модели.")
+            raise TranscriptionError("Модель распознавания недоступна. В CALLREC_WHISPER_MODEL нет полных файлов модели.")
         return str(path)
 
     from huggingface_hub import hf_hub_download
@@ -54,7 +54,7 @@ def prepare_model():
 
 
 def configured_device():
-    device = os.environ.get("BMS_WHISPER_DEVICE", "auto")
+    device = os.environ.get("CALLREC_WHISPER_DEVICE", "auto")
     if device == "auto":
         import ctranslate2
         device = "cuda" if ctranslate2.get_cuda_device_count() else "cpu"
@@ -65,7 +65,7 @@ def load_model(cpu=False):
     from faster_whisper import WhisperModel
     path = model_directory()
     device = "cpu" if cpu else configured_device()
-    precision = "int8" if cpu else os.environ.get("BMS_WHISPER_PRECISION", "int8_float32" if device == "cuda" else "int8")
+    precision = "int8" if cpu else os.environ.get("CALLREC_WHISPER_PRECISION", "int8_float32" if device == "cuda" else "int8")
     return WhisperModel(path, device=device, compute_type=precision, local_files_only=True)
 
 
@@ -98,7 +98,7 @@ class _GPUFailure(RuntimeError):
 
 
 def diarizer():
-    local_path = os.environ.get("BMS_DIARIZATION_MODEL")
+    local_path = os.environ.get("CALLREC_DIARIZATION_MODEL")
     if not local_path:
         return None
     if not Path(local_path).is_dir():
@@ -155,7 +155,7 @@ def assign_names(segments, evidence):
             right = min(end,times[i]+1.5,times[i+1] if i+1<len(times) else end)
             if not labels or right<=max(start,times[i]):
                 continue
-            if len(labels)!=1 or not labels[0] or not labels[0].isprintable() or "BMS Assistant" in labels[0]:
+            if len(labels)!=1 or not labels[0] or not labels[0].isprintable() or "CALLREC Assistant" in labels[0]:
                 spans=[]
                 break
             spans.append((times[i],right,labels[0]))
@@ -238,7 +238,7 @@ def _transcribe(parts, *, project,meeting_id,started_at,result_dir,ended_at,gaps
             raise
     # Keep speech detection enabled. An optional speaker model or GPU failure must not block recovery.
     pipeline = None if recovery else diarizer()
-    fast = not recovery and os.environ.get("BMS_WHISPER_FAST") == "1"
+    fast = not recovery and os.environ.get("CALLREC_WHISPER_FAST") == "1"
     options = {"beam_size":5}
     if fast:
         options.update(beam_size=1,best_of=1,temperature=0.0,condition_on_previous_text=False)

@@ -85,7 +85,7 @@ def maintain_recordings(data_root):
 
 
 def worker(data_root, once):
-    maximum = max(1,min(4,int(os.environ.get("BMS_MEETING_PARALLEL","1"))))
+    maximum = max(1,min(4,int(os.environ.get("CALLREC_MEETING_PARALLEL","1"))))
     health = queue.directory(data_root)/"worker-health"
     health.parent.mkdir(parents=True,exist_ok=True)
     health.touch()
@@ -155,7 +155,7 @@ def status():
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Сбор и транскрибация тестовых встреч BMS")
+    ap = argparse.ArgumentParser(description="Сбор и транскрибация тестовых встреч CALLREC")
     sub = ap.add_subparsers(dest="cmd",required=True)
     w = sub.add_parser("worker",help="Обработать очередь")
     w.add_argument("--data",default="data")

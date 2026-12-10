@@ -1,7 +1,7 @@
 // Installed before the guest page creates a peer. Only its negotiated inbound audio is exposed.
 (() => {
   const NativePeer = window.RTCPeerConnection;
-  if (!NativePeer || window.__bmsMeetingRemoteAudio) return;
+  if (!NativePeer || window.__CALLRECMeetingRemoteAudio) return;
   const peers = new Set();
   window.RTCPeerConnection = new Proxy(NativePeer, {
     construct(target, args, newTarget) {
@@ -13,9 +13,9 @@
   // An admitted guest can be alone before the site creates its first peer.
   // Initialize Chromium's RTC threads before creating the audio context in this case.
   // This local peer never acquires media, receives an offer or negotiates ICE.
-  Object.defineProperty(window, '__bmsPrepareMeetingAudio', {value: () =>
+  Object.defineProperty(window, '__CALLRECPrepareMeetingAudio', {value: () =>
     peers.size ? null : new NativePeer({iceServers:[]})});
-  Object.defineProperty(window, '__bmsMeetingRemoteAudio', {value: () => {
+  Object.defineProperty(window, '__CALLRECMeetingRemoteAudio', {value: () => {
     const tracks = new Map();
     tracks.interrupted = false;
     for (const peer of peers) {

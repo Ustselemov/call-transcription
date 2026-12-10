@@ -202,5 +202,5 @@ def _supervise(job, work, should_stop, recorder, startup_seconds):
 
 
 def record_bounded(job, work, should_stop):
-    lobby = max(0, int(os.environ.get("BMS_MEETING_LOBBY_SECONDS", "180")))
+    lobby = max(0, int(os.environ.get("CALLREC_MEETING_LOBBY_SECONDS", "180")))
     return _supervise(job, work, should_stop, record, min(300, lobby + 100))
