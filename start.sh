@@ -1,23 +1,23 @@
 set -euo pipefail
 systemctl start docker
-exec 9>/run/lock/bms-transcription-upgrade
+exec 9>/run/lock/CALLREC-transcription-upgrade
 flock -n 9 || { echo 'Обновление уже запущено.'; exit 1; }
 extra=()
-if [[ "${BMS_ENABLE_GPU:-}" = 1 || ( "${BMS_ENABLE_GPU:-}" != 0 && -f state/gpu-enabled ) ]]; then
+if [[ "${CALLREC_ENABLE_GPU:-}" = 1 || ( "${CALLREC_ENABLE_GPU:-}" != 0 && -f state/gpu-enabled ) ]]; then
   if [[ -c /dev/dxg ]]; then
     extra=(-f docker-compose.gpu.yml)
-  elif [[ "${BMS_ENABLE_GPU:-}" = 1 ]]; then
+  elif [[ "${CALLREC_ENABLE_GPU:-}" = 1 ]]; then
     echo 'GPU недоступен в WSL. Контейнеры не изменены.'; exit 1
   else
     echo 'GPU недоступен в WSL. Временный режим CPU, настройка GPU сохранена.'
   fi
 fi
-dc() { docker compose -p bms-assistant -f docker-compose.yml "${extra[@]}" "$@"; }
+dc() { docker compose -p CALLREC-assistant -f docker-compose.yml "${extra[@]}" "$@"; }
 sources() { sha256sum meeting_bot/*.py meeting_bot/*.js meeting_bot/requirements.txt checks/*.py checks/*.wav test_*.py; }
 remember_mode() {
   if [ "${#extra[@]}" -gt 0 ]; then
     touch state/gpu-enabled
-  elif [[ "${BMS_ENABLE_GPU:-}" = 0 && -f state/gpu-enabled ]]; then
+  elif [[ "${CALLREC_ENABLE_GPU:-}" = 0 && -f state/gpu-enabled ]]; then
     mv state/gpu-enabled "state/gpu-disabled-$stamp"
   fi
 }
@@ -35,7 +35,7 @@ done
 for c in $workers $gateways; do
   image=$(docker inspect --format '{{.Image}}' "$c")
   [ -z "$old" ] || [ "$old" = "$image" ] || { echo 'Разные версии контейнеров. Автообновление отменено.'; exit 1; }
-  [ "$(docker inspect --format '{{.Config.Image}}' "$c")" = "bms-transcription:local" ] || exit 1
+  [ "$(docker inspect --format '{{.Config.Image}}' "$c")" = "CALLREC-transcription:local" ] || exit 1
   old=$image
 done
 
@@ -83,13 +83,13 @@ fi
 
 # Install a changed version separately, with idle checks and rollback.
 if [ -n "$old" ]; then
-  docker tag "$old" "bms-transcription:rollback-$stamp"
-  echo "ROLLBACK=bms-transcription:rollback-$stamp"
+  docker tag "$old" "CALLREC-transcription:rollback-$stamp"
+  echo "ROLLBACK=CALLREC-transcription:rollback-$stamp"
 fi
 dc build meeting
 dc run --rm --no-deps meeting python -m meeting_bot prepare-model
-docker run --rm --network none bms-transcription:local python -m unittest discover -s . -p 'test_*.py'
-docker run --rm --network none bms-transcription:local python -m unittest checks.test_telegram_verify
+docker run --rm --network none CALLREC-transcription:local python -m unittest discover -s . -p 'test_*.py'
+docker run --rm --network none CALLREC-transcription:local python -m unittest checks.test_telegram_verify
 # Stop intake only after a first idle check, then check again for racing invitations.
 idle() { dc run -T --rm --no-deps meeting python -m checks.idle "$@"; }
 idle
@@ -106,7 +106,7 @@ fi
 if ! dc up -d --no-deps --wait --wait-timeout 180 meeting; then
   if [ -n "$old" ]; then
     extra=("${old_extra[@]}")
-    docker tag "$old" bms-transcription:local
+    docker tag "$old" CALLREC-transcription:local
     dc up -d --no-deps --wait --wait-timeout 180 meeting
     if [ -n "$gateway" ]; then docker start "$gateway"; fi
   fi
@@ -121,7 +121,7 @@ for c in $(dc ps -q meeting telegram); do
 done
 mv "$manifest.new" "$manifest"
 remember_mode
-if [ "${BMS_ENABLE_GPU:-}" = 1 ]; then
+if [ "${CALLREC_ENABLE_GPU:-}" = 1 ]; then
   dc exec -T meeting python - <<'PY'
 from pathlib import Path
 from tempfile import TemporaryDirectory

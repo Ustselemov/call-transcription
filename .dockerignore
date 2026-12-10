@@ -1,10 +1,10 @@
 .git
 .env*
 !.env.example
-.bms-telegram-*
+.CALLREC-telegram-*
 data
 backups
-**/bms-capture-*/
+**/CALLREC-capture-*/
 **/*.log
 secrets
 state

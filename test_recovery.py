@@ -13,7 +13,7 @@ from unittest.mock import Mock, patch
 from meeting_bot import queue, telemost, transcribe, recover_audio
 from meeting_bot.__main__ import worker
 
-REAL_ASR = os.environ.get("BMS_FAULT_REAL_ASR") == "1"
+REAL_ASR = os.environ.get("CALLREC_FAULT_REAL_ASR") == "1"
 CONTROL = Path(telemost.__file__).with_name("check-speech.webm").read_bytes()
 
 
@@ -86,9 +86,9 @@ class Recovery(unittest.TestCase):
         self.tmp = Path(self.enterContext(tempfile.TemporaryDirectory()))
         backup = self.tmp/"backup"
         backup.mkdir()
-        self.enterContext(patch.dict(os.environ, BMS_MEETING_AUDIO_BACKUP=str(backup),
-                                     BMS_DIARIZATION_MODEL="",BMS_MEETING_LIMIT_SECONDS="7200",
-                                     BMS_WHISPER_DEVICE="cpu"))
+        self.enterContext(patch.dict(os.environ, CALLREC_MEETING_AUDIO_BACKUP=str(backup),
+                                     CALLREC_DIARIZATION_MODEL="",CALLREC_MEETING_LIMIT_SECONDS="7200",
+                                     CALLREC_WHISPER_DEVICE="cpu"))
         self.base = queue.directory(self.tmp)
         self.id = queue.enqueue(self.tmp,project="_transcription",actor="1/0",
                                 url="https://telemost.yandex.ru/j/1234567")

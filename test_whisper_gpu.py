@@ -15,8 +15,8 @@ from meeting_bot import transcribe as asr
 class WhisperProfile(unittest.TestCase):
     def setUp(self):
         self.base = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        self.enterContext(patch.dict(os.environ,BMS_WHISPER_FAST="1",BMS_WHISPER_DEVICE="cuda",
-                                     BMS_DIARIZATION_MODEL=""))
+        self.enterContext(patch.dict(os.environ,CALLREC_WHISPER_FAST="1",CALLREC_WHISPER_DEVICE="cuda",
+                                     CALLREC_DIARIZATION_MODEL=""))
         def model(device):
             return Obj(model=Obj(device=device,compute_type="int8_float32"),
                        transcribe=Mock(return_value=([Obj(text="Слова",start=0,end=1)],Obj(duration=1))))
@@ -78,7 +78,7 @@ class WhisperProfile(unittest.TestCase):
         self.assertTrue(self.load.call_args.kwargs["cpu"])
 
     def test_default_profile_and_publish_failure(self):
-        del os.environ["BMS_WHISPER_FAST"]
+        del os.environ["CALLREC_WHISPER_FAST"]
         self.assertEqual(self.run_asr()["profile"],"standard")
         self.assertEqual(self.gpu.transcribe.call_args.kwargs,dict(language="ru",beam_size=5,
                                                                    vad_filter=True,word_timestamps=True))

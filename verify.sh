@@ -4,7 +4,7 @@ exec > >(tee state/transcription-check.log) 2>&1
 trap 'echo CHECK_EXIT=$?' EXIT
 date -Is
 bash start.sh
-dc() { docker compose -p bms-assistant -f docker-compose.yml "$@"; }
+dc() { docker compose -p CALLREC-assistant -f docker-compose.yml "$@"; }
 dc ps --services --status running
 test "$(dc ps -q meeting | wc -l)" -eq 3
 dc exec -T meeting python -c 'import sys,unittest; exec(sys.stdin.read()); unittest.main()' < test_transcription.py

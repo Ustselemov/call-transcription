@@ -1,6 +1,6 @@
 set -euo pipefail
 mkdir -p state
-exec 8>/run/lock/bms-txt-check
+exec 8>/run/lock/CALLREC-txt-check
 flock -n 8 || exit 2
 exec > >(tee state/asr-gpu.log "state/asr-$(date -u +%Y%m%dT%H%M%SZ).log") 2>&1
 trap 'echo ASR_EXIT=$?' EXIT

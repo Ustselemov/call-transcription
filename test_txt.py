@@ -236,7 +236,7 @@ chat.tick(sqlite3.connect(root/'chat.sqlite',isolation_level=None))
         kw,blob=self.docs[0]
         opener=Mock()
         opener.open.return_value=io.BytesIO(b'{"ok":true,"result":{}}')
-        with patch.dict(os.environ,BMS_TELEGRAM_TOKEN='test'), patch('urllib.request.build_opener',return_value=opener):
+        with patch.dict(os.environ,CALLREC_TELEGRAM_TOKEN='test'), patch('urllib.request.build_opener',return_value=opener):
             self.api('sendDocument',**kw)
         body=opener.open.call_args.args[0].data
         self.assertIn(blob,body)

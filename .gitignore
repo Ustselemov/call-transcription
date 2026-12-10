@@ -10,4 +10,4 @@ state/
 *.pyc
 __pycache__/
 .venv/
-.bms-telegram-*
+.CALLREC-telegram-*
