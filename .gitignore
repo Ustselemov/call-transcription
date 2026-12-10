@@ -1,0 +1,13 @@
+.env
+.env.*
+!.env.example
+data/
+backups/
+secrets/
+state/
+*.log
+*.sqlite*
+*.pyc
+__pycache__/
+.venv/
+.bms-telegram-*

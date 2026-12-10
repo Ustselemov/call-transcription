@@ -1,0 +1,14 @@
+services:
+  meeting:
+    build:
+      args:
+        BMS_CUDA: "1"
+    devices:
+      - /dev/dxg:/dev/dxg
+    volumes:
+      - /usr/lib/wsl:/usr/lib/wsl:ro
+    environment:
+      LD_LIBRARY_PATH: /usr/lib/wsl/lib:/opt/gpu/nvidia/cublas/lib
+      BMS_WHISPER_DEVICE: cuda
+      BMS_WHISPER_PRECISION: int8_float32
+      BMS_WHISPER_FAST: "1"

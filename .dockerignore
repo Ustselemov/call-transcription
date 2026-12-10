@@ -1,0 +1,13 @@
+.git
+.env*
+!.env.example
+.bms-telegram-*
+data
+backups
+**/bms-capture-*/
+**/*.log
+secrets
+state
+**/__pycache__
+.venv
+*.zip

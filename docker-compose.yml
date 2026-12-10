@@ -1,0 +1,40 @@
+name: bms-assistant
+services:
+  meeting:
+    deploy:
+      replicas: ${BMS_MEETING_WORKERS:-3}
+    image: bms-transcription:local
+    build: {context: ., dockerfile: meeting_bot/Dockerfile}
+    restart: unless-stopped
+    init: true
+    shm_size: 1gb
+    environment:
+      BMS_MEETING_PARALLEL: ${BMS_MEETING_WORKERS:-3}
+      BMS_MEETING_AUDIO_BACKUP: /recording-backup
+      BMS_ACTIVE_SPEAKER_SELECTOR: ${BMS_ACTIVE_SPEAKER_SELECTOR:-}
+      BMS_WHISPER_MODEL: ${BMS_WHISPER_MODEL:-}
+    volumes:
+      - transcription:/data/meetings
+      - meeting_models:/data/models
+      - ${BMS_BACKUPS_DIR:-./backups}/transcription-audio:/recording-backup
+    healthcheck:
+      test: ["CMD","python","-m","meeting_bot","health","--data","/data"]
+      interval: 10s
+      retries: 12
+  telegram:
+    image: bms-transcription:local
+    restart: unless-stopped
+    init: true
+    depends_on:
+      meeting: {condition: service_healthy}
+    command: ["python","-m","meeting_bot.chat"]
+    environment:
+      BMS_TELEGRAM_TOKEN: ${BMS_TELEGRAM_TOKEN:?}
+    volumes: ["transcription:/data/meetings"]
+    healthcheck:
+      test: ["CMD","python","-c","import os,time; assert time.time()-os.stat('/tmp/poll').st_mtime < 180"]
+      interval: 10s
+      retries: 12
+volumes:
+  transcription: {}
+  meeting_models: {}
