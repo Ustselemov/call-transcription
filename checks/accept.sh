@@ -1,5 +1,5 @@
 set -euo pipefail
-dc() { docker compose -p bms-assistant -f docker-compose.yml "$@"; }
+dc() { docker compose -p CALLREC-assistant -f docker-compose.yml "$@"; }
 for attempt in 1 2 3 4; do
   if bash start.sh; then
     python3 checks/inventory.py > state/transcription-inventory.json || echo INVENTORY_FAILED
@@ -7,7 +7,7 @@ for attempt in 1 2 3 4; do
     if [ ! -f state/txt-metrics.log ] || [ "$attempt" = 1 ]; then
       dc exec -T meeting timeout 480 python -m checks.metrics | tee state/txt-metrics.log || echo METRICS_FAILED
     fi
-    if [ -f state/real-invites ]; then export BMS_REAL_INVITES=1; else unset BMS_REAL_INVITES; fi
+    if [ -f state/real-invites ]; then export CALLREC_REAL_INVITES=1; else unset CALLREC_REAL_INVITES; fi
     if python3 -u checks/run_rooms.py; then exit 0; fi
   fi
   echo 'Тест не завершён. Ожидаю до 6 минут для исправления и повтора.'

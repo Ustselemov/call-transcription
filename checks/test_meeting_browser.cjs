@@ -5,7 +5,7 @@ const { spawn } = require("node:child_process");
 const { setTimeout: delay } = require("node:timers/promises");
 
 async function fixture(capture) {
-    const stage = name => window.bmsTestStage(name);
+    const stage = name => window.CALLRECTestStage(name);
     // Let Edge finish media device initialization before the first synchronous
     // RTCPeerConnection constructor. Enumeration does not open a device or create a track.
     stage("инициализация списка устройств тестового браузера");
@@ -145,7 +145,7 @@ async function main() {
     const [executable, temporary] = process.argv.slice(2);
     let fixtureRequests=0;
     const pageUrl="http://127.0.0.1/fixture";
-    const fixtureBody=Buffer.from("<!doctype html><meta charset=utf-8><title>BMS WebRTC test</title><body>").toString("base64");
+    const fixtureBody=Buffer.from("<!doctype html><meta charset=utf-8><title>CALLREC WebRTC test</title><body>").toString("base64");
     const args = ["--headless=new","--disable-gpu","--disable-sync","--disable-crashpad-for-testing","--disable-extensions",
                   "--no-first-run","--no-default-browser-check","--remote-debugging-port=0","--disable-background-networking",
                   "--allow-loopback-in-peer-connection","--disable-features=WebRtcHideLocalIpsWithMdns",
@@ -191,7 +191,7 @@ async function main() {
                     responseHeaders:[{name:"Content-Type",value:"text/html; charset=utf-8"}],body:fixtureBody},msg.sessionId)
                     .catch(()=>{});
             }
-            if(msg.method==="Runtime.bindingCalled" && msg.params.name==="bmsTestStage")stage=msg.params.payload;
+            if(msg.method==="Runtime.bindingCalled" && msg.params.name==="CALLRECTestStage")stage=msg.params.payload;
             if(!task)return;
             calls.delete(msg.id);
             if(msg.error)task.fail(new Error(msg.error.message));else task.ok(msg.result);
@@ -211,7 +211,7 @@ async function main() {
         let page;
         for(let i=0;i<60;i++) {
             const check=await call("Runtime.evaluate",{expression:
-                `({loaded: location.href===${checks} && document.readyState==='complete' && document.title==='BMS WebRTC test',
+                `({loaded: location.href===${checks} && document.readyState==='complete' && document.title==='CALLREC WebRTC test',
                    secure: window.isSecureContext, media: typeof navigator.mediaDevices?.enumerateDevices==='function',
                    document:document.documentURI===${checks}?'fixture':document.documentURI.split(':')[0],
                    ready:document.readyState})`,
@@ -222,7 +222,7 @@ async function main() {
         }
         if(!fixtureRequests || !page?.loaded || !page.secure || !page.media)
             throw Error("Проверка страницы: "+JSON.stringify(page)+"; запросов к fixture: "+fixtureRequests);
-        await call("Runtime.addBinding",{name:"bmsTestStage"},sessionId);
+        await call("Runtime.addBinding",{name:"CALLRECTestStage"},sessionId);
         await call("Page.bringToFront",{},sessionId);
         const observe=fs.readFileSync(path.join(__dirname,"..","meeting_bot","receivers.js"),"utf8");
         await call("Runtime.evaluate",{expression:observe},sessionId);

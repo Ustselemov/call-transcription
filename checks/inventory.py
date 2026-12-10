@@ -7,14 +7,14 @@ import stat
 import subprocess
 
 
-PROJECT = "bms-assistant"
+PROJECT = "CALLREC-assistant"
 LABEL = "label=com.docker.compose.project=" + PROJECT
 DATA_VOLUMES = {
     "transcription", "app_data", "clean_app_data", "meetings_data",
     "clean_meetings_data", "n8n_data",
 }
 DATABASES = {
-    "chat.sqlite", "jobs.sqlite3", "database.sqlite", "bms.sqlite3",
+    "chat.sqlite", "jobs.sqlite3", "database.sqlite", "CALLREC.sqlite3",
     "telegram.sqlite3", "imports.sqlite3", "ingest-jobs.sqlite3",
     "identities.sqlite3", "llm-usage.sqlite3", "backfill.sqlite3",
 }

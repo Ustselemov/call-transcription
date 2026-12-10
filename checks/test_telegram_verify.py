@@ -24,9 +24,9 @@ class Verification(unittest.TestCase):
         self.messages = []
         for context in (patch.object(chat, "ROOT", Path(tmp.name)),
                         patch.object(chat, "api", self.api),
-                        patch.dict(os.environ, BMS_TELEGRAM_TEST_USER_ID="123",
-                                   BMS_TELEGRAM_TOKEN="test", BMS_REAL_INVITES="0",
-                                   BMS_TELEGRAM_TEST_GROUP_ID="")):
+                        patch.dict(os.environ, CALLREC_TELEGRAM_TEST_USER_ID="123",
+                                   CALLREC_TELEGRAM_TOKEN="test", CALLREC_REAL_INVITES="0",
+                                   CALLREC_TELEGRAM_TEST_GROUP_ID="")):
             context.start()
             self.addCleanup(context.stop)
 
@@ -83,7 +83,7 @@ class Verification(unittest.TestCase):
         msg = {"chat":{"id":123,"type":"private"},"message_id":7,"text":url,"from":{"id":123}}
         with patch.object(chat, "reaction"):
             chat.handle(self.db,msg,v.BOT)
-        with patch.dict(os.environ, BMS_REAL_INVITES="1"):
+        with patch.dict(os.environ, CALLREC_REAL_INVITES="1"):
             result = v.invite(self.db,"123/0",url)
         self.assertTrue(result["human_invite"])
         self.assertEqual(result["msg"],7)

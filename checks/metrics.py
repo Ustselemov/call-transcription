@@ -41,7 +41,7 @@ def main():
     os.environ['HF_HUB_OFFLINE'] = '1'
     import ctranslate2
     import faster_whisper
-    with tempfile.TemporaryDirectory(prefix='bms-asr-metrics-') as tmp:
+    with tempfile.TemporaryDirectory(prefix='CALLREC-asr-metrics-') as tmp:
         audio = Path(tmp)/'speech.wav'
         evidence = fixture(audio)
         path = Path(asr.model_directory())
@@ -57,7 +57,7 @@ def main():
         if sum(w in words for w in ('альфа', 'проект', 'отчет', 'пятниц')) < 2:
             raise ValueError('Synthetic reference words missing')
         seconds = result['recordings'][0]['duration']
-        custom = bool(os.environ.get('BMS_WHISPER_MODEL'))
+        custom = bool(os.environ.get('CALLREC_WHISPER_MODEL'))
         backend = model.model
         print('ASR_METRICS', json.dumps(dict(
             platform=os.name, faster_whisper=faster_whisper.__version__,

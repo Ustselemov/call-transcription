@@ -144,10 +144,10 @@ def main():
     parser.add_argument('--device',choices=('cpu','cuda'),required=True)
     parser.add_argument('--fast',action='store_true')
     args = parser.parse_args()
-    os.environ.update(HF_HUB_OFFLINE='1',BMS_WHISPER_DEVICE=args.device,BMS_WHISPER_FAST=str(int(args.fast)))
+    os.environ.update(HF_HUB_OFFLINE='1',CALLREC_WHISPER_DEVICE=args.device,CALLREC_WHISPER_FAST=str(int(args.fast)))
     import ctranslate2
     import faster_whisper
-    with tempfile.TemporaryDirectory(prefix='bms-compare-') as tmp:
+    with tempfile.TemporaryDirectory(prefix='CALLREC-compare-') as tmp:
         audio = Path(tmp)/'synthetic.wav'
         order,evidence = fixture(audio)
         path = Path(asr.model_directory())
@@ -161,7 +161,7 @@ def main():
         t2 = time.perf_counter()
         peak = peak_mib()
         audio_s = result['recordings'][0]['duration']
-        custom = bool(os.environ.get('BMS_WHISPER_MODEL'))
+        custom = bool(os.environ.get('CALLREC_WHISPER_MODEL'))
         print('ASR_COMPARE',json.dumps(dict(
             profile='fast' if args.fast else 'default',options=measured.options,
             model=path.name if custom else asr.MODEL_REPO,revision=None if custom else path.name,

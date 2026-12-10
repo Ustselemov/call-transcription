@@ -1,11 +1,11 @@
 set -euo pipefail
-exec 8>/run/lock/bms-txt-check
+exec 8>/run/lock/CALLREC-txt-check
 flock -n 8 || exit 2
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
 exec > >(tee "state/ready-$stamp.log" state/ready.log) 2>&1
 trap 'echo READY_EXIT=$?' EXIT
 systemctl start docker
-dc() { docker compose -p bms-assistant -f docker-compose.yml "$@"; }
+dc() { docker compose -p CALLREC-assistant -f docker-compose.yml "$@"; }
 echo 'Проверка обычного запуска и доставки на GPU.'
 dc ps --format '{{.Name}} {{.Status}}'
 for i in $(seq 1 300); do [ -f state/ready-preparing ] || break; sleep 2; done
@@ -16,8 +16,8 @@ for attempt in 1 2 3; do
     bash start.sh
     [ "$ids" = "$(dc ps -q meeting telegram | sort)" ] || exit 3
     echo SAME_CONTAINERS
-    export BMS_QUICK=1
-    if [ -f state/real-invites ]; then export BMS_REAL_INVITES=1; else unset BMS_REAL_INVITES; fi
+    export CALLREC_QUICK=1
+    if [ -f state/real-invites ]; then export CALLREC_REAL_INVITES=1; else unset CALLREC_REAL_INVITES; fi
     if python3 -u - <<'PY'
 from checks import run_rooms as test
 import json,subprocess,time

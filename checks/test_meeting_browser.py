@@ -11,12 +11,12 @@ import unittest
 from pathlib import Path
 
 
-@unittest.skipUnless(os.environ.get("BMS_TEST_CHROME"),"Нужен путь к Chrome/Edge в BMS_TEST_CHROME")
+@unittest.skipUnless(os.environ.get("CALLREC_TEST_CHROME"),"Нужен путь к Chrome/Edge в CALLREC_TEST_CHROME")
 class BrowserCapture(unittest.TestCase):
     def test_synthetic_stream_delivers_webm_and_activity_evidence(self):
         helper = Path(__file__).with_suffix(".cjs")
-        with tempfile.TemporaryDirectory(prefix="bms-capture-") as tmp:
-            proc = subprocess.run(["node", str(helper), os.environ["BMS_TEST_CHROME"], tmp],
+        with tempfile.TemporaryDirectory(prefix="CALLREC-capture-") as tmp:
+            proc = subprocess.run(["node", str(helper), os.environ["CALLREC_TEST_CHROME"], tmp],
                                   capture_output=True, encoding="utf-8", timeout=65)
             self.assertEqual(proc.returncode, 0, proc.stderr[-2000:])
             data = json.loads(proc.stdout)

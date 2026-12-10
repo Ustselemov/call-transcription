@@ -15,7 +15,7 @@ def main():
     p.add_argument('--device', default='cuda', choices=('cpu','cuda'))
     p.add_argument('--standard', action='store_true')
     a = p.parse_args()
-    os.environ.update(HF_HUB_OFFLINE='1', HF_HUB_DISABLE_TELEMETRY='1', BMS_WHISPER_DEVICE=a.device)
+    os.environ.update(HF_HUB_OFFLINE='1', HF_HUB_DISABLE_TELEMETRY='1', CALLREC_WHISPER_DEVICE=a.device)
     logging.disable(logging.CRITICAL)
     import faster_whisper, ctranslate2
     t = time.perf_counter()

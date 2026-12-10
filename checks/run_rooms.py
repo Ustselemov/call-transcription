@@ -17,7 +17,7 @@ SENTENCES = [
     ('У нас за окном выросли высокие берёзы','Сегодня в корзине лежат красные яблоки','Завтра мы поедем отдыхать на море'),
     ('Сейчас мы поднимаемся на высокую гору','Сегодня мы купили свежие помидоры','Завтра мы будем играть в футбол'),
     ('На столе лежит новая газета','Сегодня мы будем смотреть кино','Завтра мы будем пить горячий шоколад')]
-BASE = ['docker','compose','-p','bms-assistant','exec','-T']
+BASE = ['docker','compose','-p','CALLREC-assistant','exec','-T']
 
 
 def report(index, **data):
@@ -26,8 +26,8 @@ def report(index, **data):
 
 def gateway(*args):
     flags = []
-    if os.environ.get('BMS_REAL_INVITES') == '1':
-        flags.extend(['-e','BMS_REAL_INVITES=1'])
+    if os.environ.get('CALLREC_REAL_INVITES') == '1':
+        flags.extend(['-e','CALLREC_REAL_INVITES=1'])
     p = subprocess.run([*BASE,*flags,'telegram','python','-u','-m','checks.telegram_verify',*map(str,args)],
                        capture_output=True,text=True,timeout=310)
     if p.returncode:
@@ -66,7 +66,7 @@ def test(index,url,actor,ready,joined):
                 concurrent = sync(joined)
                 respond(True)
             elif stage == 'leave':
-                if index==0 and os.environ.get('BMS_UI_EXIT')=='1':
+                if index==0 and os.environ.get('CALLREC_UI_EXIT')=='1':
                     import select
                     if select.select([p.stdout],[],[],65)[0]:
                         continue
@@ -116,7 +116,7 @@ def main(urls):
     dm = targets.get('dm') or targets['group']
     actors = [dm,targets.get('group') or dm,dm]
     if not dm: raise ValueError('No authorized chat')
-    quick = os.environ.get('BMS_QUICK')=='1'
+    quick = os.environ.get('CALLREC_QUICK')=='1'
     indices = [0,2] if quick else list(range(len(urls)))
     if quick:
         assert len(urls)==3 and targets.get('group')

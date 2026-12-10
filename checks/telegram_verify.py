@@ -26,7 +26,7 @@ def require(condition, reason):
 def targets(db):
     me = chat.api("getMe")
     require(bool(me.get("username")), "Bot token is invalid")
-    uid = int(os.getenv("BMS_TELEGRAM_TEST_USER_ID") or 0)
+    uid = int(os.getenv("CALLREC_TELEGRAM_TEST_USER_ID") or 0)
     require(uid > 0, "Missing paired owner")
     private = chat.api("getChat", chat_id=uid)
     require(private["id"] == uid and private["type"] == "private", "Owner chat mismatch")
@@ -34,7 +34,7 @@ def targets(db):
     mapped = {}
     for (actor,) in db.execute("select distinct actor from calls where actor like '-%'"):
         ids.add(int(actor.split("/")[0]))
-    pinned = int(os.getenv("BMS_TELEGRAM_TEST_GROUP_ID") or 0)
+    pinned = int(os.getenv("CALLREC_TELEGRAM_TEST_GROUP_ID") or 0)
     if pinned:
         require(pinned < 0, "Invalid pinned group")
         ids = {pinned}
@@ -78,7 +78,7 @@ def invite(db, actor, url):
     require(actor in allowed.values() and actor, "Destination refused")
     url = queue.meeting_url(url)
     db.execute("create table if not exists synthetic_tests(id primary key,actor,msg)")
-    human = os.getenv("BMS_REAL_INVITES") == "1"
+    human = os.getenv("CALLREC_REAL_INVITES") == "1"
     uid = int(allowed["dm"].split("/")[0])
     cid, tid = map(int, actor.split("/"))
     username = chat.api("getMe")["username"]
@@ -192,7 +192,7 @@ def verify(db, job, actor, msg, first, middle, last, *others):
     require(file["file_unique_id"]==r["file_unique_id"], "Wrong Telegram file")
     path = file["file_path"]
     require(re.fullmatch(r"[a-zA-Z0-9_./-]+", path) and ".." not in path, "Unsafe Telegram path")
-    url = "https://api.telegram.org/file/bot"+os.environ["BMS_TELEGRAM_TOKEN"]+"/"+path
+    url = "https://api.telegram.org/file/bot"+os.environ["CALLREC_TELEGRAM_TOKEN"]+"/"+path
     with urllib.request.urlopen(url, timeout=30) as response:
         remote = response.read(len(local)+1)
     require(remote==local, "Telegram TXT bytes differ")
