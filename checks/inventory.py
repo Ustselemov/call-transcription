@@ -7,7 +7,7 @@ import stat
 import subprocess
 
 
-PROJECT = "CALLREC-assistant"
+PROJECT = "callrec-assistant"
 LABEL = "label=com.docker.compose.project=" + PROJECT
 DATA_VOLUMES = {
     "transcription", "app_data", "clean_app_data", "meetings_data",

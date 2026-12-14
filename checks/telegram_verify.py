@@ -33,7 +33,9 @@ def targets(db):
     ids = set()
     mapped = {}
     for (actor,) in db.execute("select distinct actor from calls where actor like '-%'"):
-        ids.add(int(actor.split("/")[0]))
+        cid, topic = map(int, actor.split("/"))
+        ids.add(cid)
+        mapped.setdefault(cid, set()).add(topic)
     pinned = int(os.getenv("CALLREC_TELEGRAM_TEST_GROUP_ID") or 0)
     if pinned:
         require(pinned < 0, "Invalid pinned group")
@@ -47,7 +49,9 @@ def targets(db):
             # Title alone is not a safe address. Require the paired owner as creator.
             admins = chat.api("getChatAdministrators", chat_id=cid)
             if any(a["user"]["id"] == uid and a["status"] == "creator" for a in admins):
-                matches.append(f"{cid}/{mapped.get(cid, 0)}")
+                topics = mapped.get(cid, {0})
+                require(len(topics) == 1, "Ambiguous test topics")
+                matches.append(f"{cid}/{next(iter(topics))}")
         except urllib.error.HTTPError as exc:
             if exc.code not in (400, 403):
                 raise
@@ -114,7 +118,7 @@ def invite(db, actor, url):
         # Use a temporary chat DB to avoid overwriting any paired group metadata.
         with closing(sqlite3.connect(":memory:", isolation_level=None)) as tmp:
             chat.init(tmp)
-            chat.handle(tmp, dict(m, message_id=(1 << 60) + msg), BOT)
+            chat.handle(tmp, dict(m, message_id=(1 << 60) + msg), username)
     with queue.db(chat.ROOT) as jobs:
         require({r[0] for r in jobs.execute("select id from jobs where url=?", (url,))} == prior | {job},
                 "Duplicate room job")
@@ -131,17 +135,18 @@ def test_message(db, job, actor):
 
 
 def leave(db, job, actor):
+    username = chat.api("getMe")["username"]
     msg = test_message(db, job, actor)
     cid, tid = map(int, actor.split("/"))
     m = dict(chat=dict(id=cid, type="private" if cid > 0 else "supergroup"),
              message_id=msg, message_thread_id=tid, is_topic_message=bool(tid),
-             text="/leave@"+chat.api("getMe")["username"])
+             text="/leave@"+username)
     # Only expose this test job to /leave. Simulate the Telegram UI, while the
     # actual handler and callback signal the real recording worker.
     with closing(sqlite3.connect(":memory:", isolation_level=None)) as tmp, patch.object(chat, "api") as api:
         chat.init(tmp)
         tmp.execute("insert into calls(id,actor,msg,last,finished) values(?,?,?,'',0)", (job, actor, msg))
-        chat.handle(tmp, m, BOT)
+        chat.handle(tmp, m, username)
         for action in ("ask", "yes"):
             data = action+"|"+job
             require(any(b.get("callback_data")==data

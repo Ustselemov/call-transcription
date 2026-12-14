@@ -82,7 +82,7 @@ class Verification(unittest.TestCase):
         url = "https://telemost.yandex.ru/j/12345678"
         msg = {"chat":{"id":123,"type":"private"},"message_id":7,"text":url,"from":{"id":123}}
         with patch.object(chat, "reaction"):
-            chat.handle(self.db,msg,v.BOT)
+            chat.handle(self.db,msg,self.api("getMe")["username"])
         with patch.dict(os.environ, CALLREC_REAL_INVITES="1"):
             result = v.invite(self.db,"123/0",url)
         self.assertTrue(result["human_invite"])
