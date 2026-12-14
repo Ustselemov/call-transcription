@@ -1,5 +1,5 @@
 set -euo pipefail
-dc() { docker compose -p CALLREC-assistant -f docker-compose.yml "$@"; }
+dc() { docker compose -p callrec-assistant -f docker-compose.yml "$@"; }
 for attempt in 1 2 3 4; do
   if bash start.sh; then
     python3 checks/inventory.py > state/transcription-inventory.json || echo INVENTORY_FAILED

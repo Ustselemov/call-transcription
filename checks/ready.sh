@@ -5,7 +5,7 @@ stamp=$(date -u +%Y%m%dT%H%M%SZ)
 exec > >(tee "state/ready-$stamp.log" state/ready.log) 2>&1
 trap 'echo READY_EXIT=$?' EXIT
 systemctl start docker
-dc() { docker compose -p CALLREC-assistant -f docker-compose.yml "$@"; }
+dc() { docker compose -p callrec-assistant -f docker-compose.yml "$@"; }
 echo 'Проверка обычного запуска и доставки на GPU.'
 dc ps --format '{{.Name}} {{.Status}}'
 for i in $(seq 1 300); do [ -f state/ready-preparing ] || break; sleep 2; done
