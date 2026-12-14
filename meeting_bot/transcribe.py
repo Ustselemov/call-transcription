@@ -200,7 +200,7 @@ def write_result(result_dir, data):
 
 def transcribe(parts, *, project, meeting_id, started_at, result_dir, ended_at=None, gaps=None,
                evidence=None, model=None, language="ru", stop_reason=None, capture_incomplete=False,
-               recovery=False, publish_guard=nullcontext, gpu_lock_dir=None):
+               recovery=False, publish_guard=nullcontext, gpu_lock_dir=None, on_device=None):
     """parts — list[(локальный аудиофайл, смещение от старта встречи, с)]."""
     t0 = time.monotonic()
     processing_started = now()
@@ -209,7 +209,7 @@ def transcribe(parts, *, project, meeting_id, started_at, result_dir, ended_at=N
     args = dict(project=project,meeting_id=meeting_id,started_at=started_at,result_dir=result_dir,
                 ended_at=ended_at,gaps=gaps,evidence=evidence,language=language,stop_reason=stop_reason,
                 capture_incomplete=capture_incomplete,publish_guard=publish_guard,
-                t0=t0,processing_started=processing_started)
+                t0=t0,processing_started=processing_started,on_device=on_device)
     fallback = None
     # Verification / stand-alone callers supply their own model or no queue.
     # They must see a GPU error instead of silently benchmarking a CPU.
@@ -228,7 +228,7 @@ def transcribe(parts, *, project, meeting_id, started_at, result_dir, ended_at=N
 
 def _transcribe(parts, *, project,meeting_id,started_at,result_dir,ended_at,gaps,evidence,model,
                 language,stop_reason,capture_incomplete,recovery,publish_guard,t0,processing_started,
-                fallback=None,on_gpu=False):
+                fallback=None,on_gpu=False,on_device=None):
     if model is None:
         try:
             model = load_model(cpu=bool(recovery or fallback))
@@ -239,6 +239,13 @@ def _transcribe(parts, *, project,meeting_id,started_at,result_dir,ended_at,gaps
     # Keep speech detection enabled. An optional speaker model or GPU failure must not block recovery.
     pipeline = None if recovery else diarizer()
     fast = not recovery and os.environ.get("CALLREC_WHISPER_FAST") == "1"
+    if on_device:
+        try:
+            device = getattr(getattr(model, "model", None), "device", None)
+            if device in ("cpu", "cuda"):
+                on_device(device, "recovery" if recovery else "fast" if fast else "standard")
+        except Exception as exc:
+            print("ASR status", type(exc).__name__)
     options = {"beam_size":5}
     if fast:
         options.update(beam_size=1,best_of=1,temperature=0.0,condition_on_previous_text=False)

@@ -123,6 +123,7 @@ def db(data_root):
             id TEXT PRIMARY KEY, job TEXT NOT NULL, project TEXT NOT NULL, actor TEXT NOT NULL)""")
         conn.execute("CREATE INDEX IF NOT EXISTS presence_job ON presence_subscriptions(job, project, actor)")
         conn.execute("CREATE TABLE IF NOT EXISTS room_departures(job TEXT PRIMARY KEY)")
+        conn.execute("CREATE TABLE IF NOT EXISTS active_asr(job PRIMARY KEY,owner,device,profile)")
         yield conn
         conn.commit()
     except Exception:
@@ -378,6 +379,13 @@ def invite_signal(data_root, job_id, project):
         return _presence(base, row) if row else None
 
 
+def report_asr(data_root, job, device, profile):
+    with db(data_root) as conn:
+        conn.execute("""INSERT OR REPLACE INTO active_asr
+            SELECT id,owner,?,? FROM jobs WHERE id=? AND owner=? AND status='running'""",
+            (device, profile, job["id"], job["owner"]))
+
+
 def status(data_root, job_id, project, actor):
     with db(data_root) as conn:
         time = now()
@@ -390,6 +398,10 @@ def status(data_root, job_id, project, actor):
             WHERE id=? AND project=? AND actor=? AND status='queued' AND due<?""",
             (timestamp(time),job_id,project,actor,timestamp(time-timedelta(minutes=15))))
         job = _own(conn,job_id,project,actor)
+        mode = conn.execute("""SELECT device,profile FROM active_asr a JOIN jobs j
+            ON a.job=j.id AND a.owner=j.owner WHERE j.id=? AND j.status='running'""",(job_id,)).fetchone()
+        if mode:
+            job.update(asr_device=mode[0],asr_profile=mode[1])
         retry = conn.execute("SELECT attempts,retry_at FROM recognition_retries WHERE job=?", (job_id,)).fetchone()
     work = directory(data_root)/"audio"/job_id
     job["joined_confirmed"] = _capture_field(work,"capture-start.json","joined_confirmed") is True
@@ -397,6 +409,13 @@ def status(data_root, job_id, project, actor):
     job["backup_warning"] = (work/"audio-backup-error").exists()
     job["low_disk"] = (work/"audio-low-space").exists()
     job["processing_audio"] = job["status"] in {"running","retrying"} and (retry is not None or (work/"capture-complete.json").is_file())
+    if job["processing_audio"]:
+        try:
+            start, end = (datetime.fromisoformat(_capture_field(work, "capture-complete.json", key))
+                          for key in ("started_at", "ended_at"))
+            job["recorded_seconds"] = max(0, (end-start).total_seconds())
+        except (TypeError, ValueError):
+            pass  # Older recordings may lack timestamps.
     if retry:
         job.update(retry_attempt=retry["attempts"],retry_at=retry["retry_at"])
     job["stop_requested"] = (directory(data_root)/(job["id"]+".stop")).exists()

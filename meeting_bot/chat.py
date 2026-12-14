@@ -1,5 +1,6 @@
 """Telegram gateway for the isolated transcription queue."""
 import json
+import math
 import errno
 import http.client
 import os
@@ -11,15 +12,15 @@ import uuid
 import urllib.request
 from pathlib import Path
 
-from . import queue, txt
+from . import queue, txt, timings
 
 ROOT = Path('/data')
 KEY = '_transcription'
 HELP = 'Пришли ссылку Телемоста. В группе отметь меня или ответь на моё сообщение. Предупреди участников о записи. TXT придёт сюда автоматически.\n/status — активные встречи\n/leave — выбрать встречу и вывести бота\n/file — последняя расшифровка\n/retry — повторить распознавание'
-LABEL = dict(queued='👀 Ссылка получена', running='Подключаюсь…', recording='🤝 На встрече. Идёт запись.',
+LABEL = dict(queued='Ссылка получена', running='Подключаюсь…', recording='На встрече. Идёт запись.',
              processing='Расшифровываю запись…',retrying='Повторяю распознавание…',
              failed='Не удалось завершить расшифровку.',empty='В комнате никого не было.',
-             cancelled='Вызов отменён.',done='🔥 Расшифровка готова')
+             cancelled='Вызов отменён.',done='Расшифровка готова')
 TERMINAL = ('done','failed','empty','cancelled')
 
 
@@ -72,7 +73,7 @@ def send(actor,text,buttons=None,reply=None):
     dest = target(actor)
     if reply:
         dest['reply_parameters'] = dict(message_id=reply,allow_sending_without_reply=True)
-    api('sendMessage',**dest,text=text,reply_markup={'inline_keyboard':[buttons]} if buttons else {'remove_keyboard':True})
+    return api('sendMessage',**dest,text=text,reply_markup={'inline_keyboard':[buttons]} if buttons else {'remove_keyboard':True})
 
 
 def scope(m):
@@ -92,7 +93,7 @@ def card(actor,j,text,invite=None):
     if invite is None:
         send(actor,text+'\nТелемост '+j['url'].split('/')[-1],buttons)
     else:
-        send(actor,text,buttons,reply=invite)
+        return send(actor,text,buttons,reply=invite)
 
 
 def callback(db,q):
@@ -123,8 +124,43 @@ def callback(db,q):
         return answer('Выбор уже сделан. Открой /status.')
     if action=='yes':
         queue.stop(ROOT,id_,KEY,actor)
-    answer('Запрос принят' if action=='yes' else 'Встреча продолжается')
-    api('editMessageReplyMarkup',chat_id=m['chat']['id'],message_id=m['message_id'],reply_markup={'inline_keyboard':[]})
+        db.execute("insert or replace into leave_cards values(?,?,?,?)",(id_,actor,m['message_id'],''))
+        answer('Запрос принят')
+        update_leave(db,id_,actor,'Выхожу из встречи…' if j['joined_confirmed'] else 'Отменяю вызов…')
+    else:
+        answer('Встреча продолжается')
+        edit(actor,m['message_id'],'Остаюсь на встрече. Запись продолжается.' if j['joined_confirmed'] else 'Вызов остаётся в силе.')
+
+
+def edit(actor,msg,text):
+    api('editMessageText',chat_id=target(actor)['chat_id'],message_id=msg,
+        text=text,reply_markup={'inline_keyboard':[]})
+
+
+def update_leave(db,id_,actor,text):
+    row=db.execute('select msg,body from leave_cards where id=? and actor=?',(id_,actor)).fetchone()
+    if not row:
+        return False
+    if row[1]!=text:
+        try:
+            edit(actor,row[0],text)
+        except Exception as exc:
+            # An unavailable confirmation must never block the TXT delivery.
+            print('leave edit',type(exc).__name__)
+            return False
+        db.execute('update leave_cards set body=? where id=?',(text,id_))
+    return True
+
+
+def estimate(seconds,device,profile):
+    if not seconds:
+        return ''
+    minutes=math.ceil(seconds/60)
+    if not device or not profile:
+        return ''
+    low,high=timings.forecast(queue.directory(ROOT),seconds,device,profile)
+    duration=f'{minutes} мин' if seconds>=60 else 'меньше минуты'
+    return f'\nДлительность записи — {duration}.\nОриентировочное время расшифровки ({"GPU" if device=="cuda" else "CPU"}) — {low}–{high} мин.'
 
 
 def reaction(actor,msg,emoji):
@@ -146,6 +182,8 @@ def describe(j):
         text='Выхожу из встречи…'
     elif stage=='failed' and j.get('stop_requested') and not j['retained_audio']:
         return stage,'Вызов остановлен. Записи нет.'
+    if stage=='processing':
+        text+=estimate(j.get('recorded_seconds'),j.get('asr_device'),j.get('asr_profile'))
     if stage=='failed':
         # Only worker-generated summaries, never raw exceptions, URLs or transcripts.
         reason = j.get('error') or ''
@@ -162,12 +200,13 @@ def describe(j):
         if j['retained_audio']:
             text+=' Запись сохранена. Для повтора используй /retry.'
     if j.get('backup_warning') or j.get('low_disk'):
-        text+=' ⚠ Проверь свободное место и резервную копию.'
+        text+=' Проверь свободное место и резервную копию.'
     return stage,text
 
 
 def init(db):
     db.execute('create table if not exists calls(id primary key,actor,msg,last,finished)')
+    db.execute('create table if not exists leave_cards(id primary key, actor, msg, body)')
     db.execute('create table if not exists cursor(id primary key,offset)')
     db.execute('''create table if not exists outbox(
         id, request integer, actor, msg integer, state, filename, sha256,
@@ -356,18 +395,28 @@ def tick(db):
             j=queue.status(ROOT,id_,KEY,actor)
             stage,text=describe(j)
             if stage=='done':
+                update_leave(db,id_,actor,LABEL['done'])
                 register(db,id_,actor,msg)
                 continue
+            if stage in ('processing','retrying') or stage in TERMINAL:
+                edited=update_leave(db,id_,actor,text)
+                if stage in TERMINAL and edited:
+                    db.execute('update calls set last=?,finished=1 where id=?',(text,id_))
+                    reaction(actor,msg,dict(failed='😢',empty='🤔',cancelled='👍').get(stage,'👍'))
+                    continue
             if stage=='recording' and can_leave(j):
                 text=LABEL['recording']
-                if last.startswith(text):
+                if last.startswith(text) or last.startswith('🤝 '+text):
                     continue
                 # Commit before sending so a lost response cannot repeat the card.
                 with db:
                     db.execute('update calls set last=? where id=?',(text,id_))
                 reaction(actor,msg,'🤝')
                 try:
-                    card(actor,j,text,invite=msg)
+                    posted=card(actor,j,text,invite=msg)
+                    if isinstance(posted,dict) and posted.get('message_id'):
+                        db.execute("insert or ignore into leave_cards values(?,?,?,?)",
+                                   (id_,actor,posted['message_id'],text))
                 except Exception as exc:
                     if failure(exc,0)[0]=='pending':
                         db.execute('update calls set last=? where id=?',(last,id_))
@@ -388,6 +437,10 @@ def tick(db):
 def main():
     db=sqlite3.connect(queue.directory(ROOT)/'chat.sqlite',isolation_level=None)
     init(db)
+    try:
+        timings.initialize(queue.directory(ROOT))
+    except Exception as exc:
+        print('timing history',type(exc).__name__)
     username=api('getMe')['username']
     commands=[dict(command=c,description=d) for c,d in zip(
         ['join','status','leave','file','retry','help'],

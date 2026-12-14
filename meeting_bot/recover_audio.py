@@ -7,6 +7,7 @@ import re
 import sqlite3
 import tempfile
 import traceback
+import time
 import uuid
 from contextlib import closing, contextmanager
 from datetime import datetime, timezone
@@ -152,15 +153,28 @@ def _recognize_saved(base, job, receipt, require_lease):
                 out.rename(out.with_name(f".damaged-{job['id']}-{uuid.uuid4().hex}"))
             yield
     receipt["stage"] = "transcribe"
-    transcribe(parts, project=job["project"], meeting_id=job["id"], started_at=start, ended_at=ended,
+    from . import timings
+    try:
+        timings.initialize(base)
+    except Exception as exc:
+        print("timing history", type(exc).__name__)
+    began = time.monotonic()
+    result = transcribe(parts, project=job["project"], meeting_id=job["id"], started_at=start, ended_at=ended,
                result_dir=out, gaps=gaps,evidence=meta.get("observations"),
                stop_reason=meta.get("stop_reason") if meta.get("ended_at") else "capture_interrupted",
                capture_incomplete=bool(missing) or not meta.get("ended_at") or meta.get("stop_reason") in {
                     "reconnect_failed","reconnect_exhausted","guest_left","time_limit","capture_tail_unconfirmed",
                     "audio_activity_unconfirmed_300s"},
-               recovery=job["status"] in {"retrying","failed"},publish_guard=publish_guard,gpu_lock_dir=base)
+               recovery=job["status"] in {"retrying","failed"},publish_guard=publish_guard,gpu_lock_dir=base,
+               on_device=(lambda device,profile: queue.report_asr(base.parent,job,device,profile))
+                         if require_lease else None)
     receipt["stage"] = "verify_transcript"
-    return verified(out,job)
+    summary = verified(out,job)
+    try:
+        timings.record(base, result, time.monotonic()-began)
+    except Exception as exc:
+        print("timing sample", type(exc).__name__)
+    return summary
 
 
 def recover(data, project, actor, job_id, receipt):
