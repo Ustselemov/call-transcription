@@ -6,7 +6,7 @@ exec > >(tee "state/txt-$(date -u +%Y%m%dT%H%M%SZ).log" state/txt-check.log) 2>&
 trap 'echo TXT_EXIT=$?' EXIT
 date -Is
 systemctl start docker
-dc() { docker compose -p CALLREC-assistant -f docker-compose.yml "$@"; }
+dc() { docker compose -p callrec-assistant -f docker-compose.yml "$@"; }
 docker compose version
 dc ps --format '{{.Name}} {{.Status}}'
 python3 checks/inventory.py > state/transcription-inventory.json || echo INVENTORY_FAILED

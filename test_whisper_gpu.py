@@ -27,9 +27,11 @@ class WhisperProfile(unittest.TestCase):
     def run_asr(self, name="a", **kw):
         source = Path(asr.__file__).with_name("check-speech.webm")
         out = self.base/name
+        report = Mock()
         result = asr.transcribe([(source,0)],project="_transcription",meeting_id=name,started_at=None,
                                 evidence=[dict(t=0,ui_active_labels=["Мария"])],
-                                gpu_lock_dir=self.base,result_dir=out,**kw)
+                                gpu_lock_dir=self.base,result_dir=out,on_device=report,**kw)
+        report.assert_called_with(result["asr"]["device"], result["asr"]["profile"])
         self.assertEqual(json.loads((out/"transcript.json").read_text("utf-8")),result)
         self.assertEqual(result["segments"][0]["speaker"],"Мария")
         return result["asr"]

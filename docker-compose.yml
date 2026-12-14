@@ -1,9 +1,9 @@
-name: CALLREC-assistant
+name: callrec-assistant
 services:
   meeting:
     deploy:
       replicas: ${CALLREC_MEETING_WORKERS:-3}
-    image: CALLREC-transcription:local
+    image: callrec-transcription:local
     build: {context: ., dockerfile: meeting_bot/Dockerfile}
     restart: unless-stopped
     init: true
@@ -22,7 +22,7 @@ services:
       interval: 10s
       retries: 12
   telegram:
-    image: CALLREC-transcription:local
+    image: callrec-transcription:local
     restart: unless-stopped
     init: true
     depends_on:

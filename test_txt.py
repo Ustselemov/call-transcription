@@ -121,6 +121,36 @@ class TestTXT(unittest.TestCase):
             ack=self.db.execute('SELECT sha256,chat_id,file_id FROM outbox WHERE id=?',(job['id'],)).fetchone()
             self.assertEqual(ack,(sha256(blob).hexdigest(),kw['chat_id'],'file'))
 
+    def test_leave_progress_survives_restart(self):
+        m=self.message(-40,thread=7)
+        j=self.record(m)
+        folder=queue.directory(self.root)/'audio'/j['id']
+        folder.mkdir(parents=True,exist_ok=True)
+        (folder/'capture-start.json').write_text('{"joined_confirmed":true}')
+        chat.tick(self.db)
+        chat.callback(self.db,dict(message=dict(m,message_id=88),id='q',data='yes|'+j['id']))
+        self.restart()
+        (folder/'capture-complete.json').write_text(
+            '{"started_at":"2026-12-01T10:00:00Z","ended_at":"2026-12-01T11:00:00Z"}')
+        queue.report_asr(self.root,j,'cuda','fast')
+        chat.tick(self.db)
+        chat.tick(self.db)
+        queue.report_asr(self.root,j,'cpu','recovery')
+        chat.tick(self.db)
+        self.complete(j)
+        chat.tick(self.db)
+        edits=[c.kwargs for c in self.mock_api.call_args_list if c.args[0]=='editMessageText']
+        self.assertEqual([e['message_id'] for e in edits],[88]*4)
+        self.assertEqual(edits[0]['text'],'Выхожу из встречи…')
+        self.assertIn('60 мин',edits[1]['text'])
+        self.assertIn('4–6 мин',edits[1]['text'])
+        self.assertIn('GPU',edits[1]['text'])
+        self.assertIn('CPU',edits[2]['text'])
+        self.assertIn('17–25 мин',edits[2]['text'])
+        self.assertEqual(edits[3]['text'],'Расшифровка готова')
+        self.assertEqual(chat.LABEL['recording'],'На встрече. Идёт запись.')
+        self.assertEqual(len(self.docs),1)
+
     def test_quiet_flow(self):
         m=self.message(-40)
         self.handle(m)

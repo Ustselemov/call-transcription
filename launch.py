@@ -35,10 +35,33 @@ def keep_alive():
         time.sleep(.25)
     return False
 
+def preflight():
+    env_file = Path(".env")
+    if not os.getenv("CALLREC_TELEGRAM_TOKEN") and not (
+        env_file.is_file() and any(
+            key.strip() == "CALLREC_TELEGRAM_TOKEN" and value.strip().strip(chr(34)+chr(39))
+            for key, _, value in (line.partition("=") for line in
+                                  env_file.read_text("utf-8-sig").splitlines()))):
+        print("Set CALLREC_TELEGRAM_TOKEN in the local .env file. Keep existing settings.")
+        return False
+    try:
+        result = subprocess.run(["wsl.exe", "-l", "-q"], capture_output=True,
+                                env=dict(os.environ, WSL_UTF8="1"))
+    except FileNotFoundError:
+        print("Windows Subsystem for Linux is required.")
+        return False
+    names = result.stdout.replace(b"\0", b"").decode("utf8", "replace").splitlines()
+    if "Ubuntu-24.04" not in names:
+        print("Ubuntu-24.04 is unavailable. Run under the Windows account that owns the WSL Docker installation.")
+        return False
+    return True
+
 def main():
     script=sys.argv[1]
     if script not in ('start.sh','verify.sh','live-check.sh','accept-txt.sh','gpu-check.sh'):
         return 2
+    if script == 'start.sh' and not preflight():
+        return 1
     Path('state').mkdir(exist_ok=True)
     if script == 'accept-txt.sh' and Path('state/quick-check').exists():
         script = 'checks/quick.sh'
